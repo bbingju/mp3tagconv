@@ -1,0 +1,53 @@
+Language: Cpp
+BasedOnStyle: LLVM
+
+# Indentation: tabs, 8-wide (Linux kernel style)
+IndentWidth: 8
+TabWidth: 8
+UseTab: Always
+ContinuationIndentWidth: 8
+IndentCaseLabels: false
+
+# Braces: same line for control flow, next line for functions
+BreakBeforeBraces: Linux
+
+# 80 column limit
+ColumnLimit: 100
+
+# Pointers attach to variable: char *name
+PointerAlignment: Right
+
+# No single-line short forms
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+
+# Arguments & parameters
+AlignAfterOpenBracket: Align
+BinPackArguments: false
+BinPackParameters: false
+
+# Alignment
+AlignConsecutiveMacros:
+  Enabled: true
+  AcrossEmptyLines: false
+  AcrossComments: false
+AlignTrailingComments:
+  Kind: Always
+  OverEmptyLines: 0
+AlignOperands: Align
+AlignEscapedNewlines: Left
+
+# Spaces
+SpaceBeforeParens: ControlStatements
+SpaceAfterCStyleCast: false
+SpacesInParentheses: false
+
+# Do not reorder includes
+SortIncludes: Never
+
+# Keep comment formatting as-is
+ReflowComments: false
