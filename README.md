@@ -9,7 +9,8 @@ Automatically detects source encodings (EUC-KR, CP949, etc.) and converts garble
 - Automatic encoding detection via [uchardet](https://www.freedesktop.org/wiki/Software/uchardet/)
 - Two-pass encoding hint propagation for short fields that uchardet misdetects
 - Mojibake recovery (UTF-8 &rarr; Latin-1 &rarr; original encoding &rarr; UTF-8)
-- ID3v1.0/v1.1 and ID3v2.2/v2.3/v2.4 support
+- ID3v1.0/v1.1 and ID3v2.2/v2.3/v2.4 support (always writes ID3v2.4)
+- Automatic v2.2/v2.3 to v2.4 upgrade on write
 - Non-destructive by default (dry-run preview)
 - Optional `.bak` backup before writing
 

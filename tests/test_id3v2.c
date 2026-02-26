@@ -245,6 +245,25 @@ static void test_v2_empty_frame(void **state)
 	free(buf);
 }
 
+static void test_v22_to_v24_mapping(void **state)
+{
+	(void)state;
+
+	/* Known mappings */
+	assert_string_equal(m3tc_id3v2_map_v22_to_v24("TT2"), "TIT2");
+	assert_string_equal(m3tc_id3v2_map_v22_to_v24("TP1"), "TPE1");
+	assert_string_equal(m3tc_id3v2_map_v22_to_v24("TAL"), "TALB");
+	assert_string_equal(m3tc_id3v2_map_v22_to_v24("TRK"), "TRCK");
+	assert_string_equal(m3tc_id3v2_map_v22_to_v24("TCO"), "TCON");
+	assert_string_equal(m3tc_id3v2_map_v22_to_v24("TYE"), "TDRC");
+	assert_string_equal(m3tc_id3v2_map_v22_to_v24("TXX"), "TXXX");
+
+	/* Unknown IDs return NULL */
+	assert_null(m3tc_id3v2_map_v22_to_v24("ZZZ"));
+	assert_null(m3tc_id3v2_map_v22_to_v24(""));
+	assert_null(m3tc_id3v2_map_v22_to_v24(NULL));
+}
+
 /* --- Test runner --- */
 
 int main(void)
@@ -257,6 +276,7 @@ int main(void)
 		cmocka_unit_test(test_v2_find_frame),
 		cmocka_unit_test(test_v2_encoding_names),
 		cmocka_unit_test(test_v2_empty_frame),
+		cmocka_unit_test(test_v22_to_v24_mapping),
 	};
 
 	return cmocka_run_group_tests(tests, NULL, NULL);

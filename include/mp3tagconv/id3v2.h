@@ -77,6 +77,14 @@ void m3tc_id3v2_free(m3tc_id3v2_tag *tag);
 const m3tc_id3v2_frame *m3tc_id3v2_find_frame(const m3tc_id3v2_tag *tag, const char *frame_id);
 
 /**
+ * Map an ID3v2.2 3-character frame ID to its ID3v2.4 4-character equivalent.
+ *
+ * @param v22_id  NUL-terminated v2.2 frame ID (e.g. "TT2").
+ * @return        Corresponding v2.4 frame ID (e.g. "TIT2"), or NULL if unknown.
+ */
+const char *m3tc_id3v2_map_v22_to_v24(const char *v22_id);
+
+/**
  * Get the iconv-compatible encoding name for an ID3v2 encoding byte.
  */
 const char *m3tc_id3v2_encoding_name(uint8_t enc_byte);

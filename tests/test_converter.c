@@ -10,6 +10,7 @@
 
 #include "mp3tagconv/converter.h"
 #include "mp3tagconv/encoding.h"
+#include "mp3tagconv/id3v2.h"
 
 /* --- Helper: syncsafe encoder --- */
 
@@ -210,7 +211,16 @@ static void test_convert_file_roundtrip(void **state)
 	ret = m3tc_write_file(tmpfile, &result, 1 /* backup */);
 	assert_int_equal(ret, 0);
 
-	/* Re-read and verify the title is now UTF-8 */
+	/* Re-read and verify the output is v2.4 with valid UTF-8 */
+	FILE *fp2 = fopen(tmpfile, "rb");
+	assert_non_null(fp2);
+	m3tc_id3v2_tag v2out;
+	int v2ret = m3tc_id3v2_read(fp2, &v2out);
+	fclose(fp2);
+	assert_int_equal(v2ret, 0);
+	assert_int_equal(v2out.version_major, 4);
+	m3tc_id3v2_free(&v2out);
+
 	m3tc_result result2;
 	m3tc_options opts2;
 	m3tc_options_init(&opts2);
@@ -254,6 +264,117 @@ static void test_convert_empty_tags(void **state)
 	free(buf);
 }
 
+/**
+ * Build a fake MP3 with an ID3v2.2 tag (3-byte frame IDs, 3-byte sizes).
+ * Contains TT2 (title) and TP1 (artist) frames with EUC-KR data.
+ */
+static uint8_t *make_v22_mp3(size_t *out_size)
+{
+	const uint8_t euckr[] = {0xC7, 0xD1, 0xB1, 0xDB}; /* "한글" in EUC-KR */
+
+	/* v2.2 frame: 3 ID + 3 size + data */
+	uint32_t frame_data_size = 1 + sizeof(euckr); /* enc byte + text */
+	uint32_t frame_total = 6 + frame_data_size;    /* 6-byte header */
+	uint32_t tag_body = frame_total * 2 + 10;      /* two frames + padding */
+	size_t v2_total = 10 + tag_body;
+	size_t audio_size = 256;
+
+	*out_size = v2_total + audio_size;
+	uint8_t *buf = calloc(*out_size, 1);
+	if (!buf)
+		return NULL;
+
+	/* ID3v2.2 header */
+	buf[0] = 'I';
+	buf[1] = 'D';
+	buf[2] = '3';
+	buf[3] = 2; /* version major */
+	buf[4] = 0; /* version minor */
+	buf[5] = 0; /* flags */
+	encode_syncsafe(tag_body, buf + 6);
+
+	/* TT2 frame (title) */
+	uint8_t *f1 = buf + 10;
+	f1[0] = 'T';
+	f1[1] = 'T';
+	f1[2] = '2';
+	f1[3] = (uint8_t)(frame_data_size >> 16);
+	f1[4] = (uint8_t)(frame_data_size >> 8);
+	f1[5] = (uint8_t)(frame_data_size);
+	f1[6] = 0x00; /* Latin-1 */
+	memcpy(f1 + 7, euckr, sizeof(euckr));
+
+	/* TP1 frame (artist) */
+	uint8_t *f2 = f1 + 6 + frame_data_size;
+	f2[0] = 'T';
+	f2[1] = 'P';
+	f2[2] = '1';
+	f2[3] = (uint8_t)(frame_data_size >> 16);
+	f2[4] = (uint8_t)(frame_data_size >> 8);
+	f2[5] = (uint8_t)(frame_data_size);
+	f2[6] = 0x00; /* Latin-1 */
+	memcpy(f2 + 7, euckr, sizeof(euckr));
+
+	/* Fake audio */
+	memset(buf + v2_total, 0xFF, audio_size);
+
+	return buf;
+}
+
+static void test_write_v22_upgrades_to_v24(void **state)
+{
+	(void)state;
+
+	size_t size;
+	uint8_t *buf = make_v22_mp3(&size);
+	assert_non_null(buf);
+
+	/* Verify it parses as v2.2 */
+	m3tc_id3v2_tag v2check;
+	assert_int_equal(m3tc_id3v2_read_buf(buf, size, &v2check), 0);
+	assert_int_equal(v2check.version_major, 2);
+	assert_int_equal(v2check.frame_count, 2);
+	assert_string_equal(v2check.frames[0].id, "TT2");
+	assert_string_equal(v2check.frames[1].id, "TP1");
+	m3tc_id3v2_free(&v2check);
+
+	/* Write to temp file */
+	const char *tmpfile = "/tmp/test_v22_upgrade.mp3";
+	FILE *fp = fopen(tmpfile, "wb");
+	assert_non_null(fp);
+	fwrite(buf, 1, size, fp);
+	fclose(fp);
+	free(buf);
+
+	/* Analyze and write */
+	m3tc_options opts;
+	m3tc_options_init(&opts);
+	opts.force_encoding = "EUC-KR";
+
+	m3tc_result result;
+	int ret = m3tc_convert_file(tmpfile, &opts, &result);
+	assert_int_equal(ret, 0);
+
+	ret = m3tc_write_file(tmpfile, &result, 0);
+	assert_int_equal(ret, 0);
+
+	/* Re-read and verify v2.4 output with mapped frame IDs */
+	fp = fopen(tmpfile, "rb");
+	assert_non_null(fp);
+	m3tc_id3v2_tag v2out;
+	ret = m3tc_id3v2_read(fp, &v2out);
+	fclose(fp);
+	assert_int_equal(ret, 0);
+	assert_int_equal(v2out.version_major, 4);
+	assert_int_equal(v2out.frame_count, 2);
+	assert_string_equal(v2out.frames[0].id, "TIT2");
+	assert_string_equal(v2out.frames[1].id, "TPE1");
+
+	m3tc_id3v2_free(&v2out);
+	m3tc_result_free(&result);
+	remove(tmpfile);
+}
+
 /* --- Test runner --- */
 
 int main(void)
@@ -264,6 +385,7 @@ int main(void)
 		cmocka_unit_test(test_options_defaults),
 		cmocka_unit_test(test_convert_file_roundtrip),
 		cmocka_unit_test(test_convert_empty_tags),
+		cmocka_unit_test(test_write_v22_upgrades_to_v24),
 	};
 
 	return cmocka_run_group_tests(tests, NULL, NULL);

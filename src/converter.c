@@ -487,9 +487,12 @@ int m3tc_write_file(const char *filepath, const m3tc_result *result, int backup)
              */
 			size_t new_frames_size = 0;
 
-			/* First pass: calculate total frame data size */
+			/* First pass: calculate total frame data size (always v2.4 format) */
 			for (int i = 0; i < v2.frame_count; i++) {
-				int hdr_size = (v2.version_major == 2) ? 6 : 10;
+				if (v2.version_major == 2 &&
+				    !m3tc_id3v2_map_v22_to_v24(v2.frames[i].id))
+					continue;
+
 				size_t text_len;
 
 				if (i < result->v2_field_count && result->v2_fields[i].converted &&
@@ -499,8 +502,8 @@ int m3tc_write_file(const char *filepath, const m3tc_result *result, int backup)
 				} else {
 					text_len = v2.frames[i].data_len;
 				}
-				/* frame header + encoding byte + text */
-				new_frames_size += (size_t)hdr_size + 1 + text_len;
+				/* v2.4 frame header (10) + encoding byte + text */
+				new_frames_size += 10 + 1 + text_len;
 			}
 
 			int fits_in_place = (new_frames_size <= v2.tag_size);
@@ -517,8 +520,8 @@ int m3tc_write_file(const char *filepath, const m3tc_result *result, int backup)
 				new_tag[0] = 'I';
 				new_tag[1] = 'D';
 				new_tag[2] = '3';
-				new_tag[3] = v2.version_major;
-				new_tag[4] = v2.version_minor;
+				new_tag[3] = 4; /* always write v2.4 */
+				new_tag[4] = 0;
 				new_tag[5] = v2.flags & (uint8_t)~0x40; /* clear ext header flag */
 				/* Syncsafe encode tag size */
 				new_tag[6] = (uint8_t)((new_tag_size >> 21) & 0x7F);
@@ -526,11 +529,20 @@ int m3tc_write_file(const char *filepath, const m3tc_result *result, int backup)
 				new_tag[8] = (uint8_t)((new_tag_size >> 7) & 0x7F);
 				new_tag[9] = (uint8_t)(new_tag_size & 0x7F);
 
-				/* Write frames */
+				/* Write frames (always v2.4 format) */
 				size_t pos = 10;
 				for (int i = 0; i < v2.frame_count; i++) {
 					m3tc_id3v2_frame *f = &v2.frames[i];
-					int id_len = (v2.version_major == 2) ? 3 : 4;
+
+					/* Map v2.2 frame IDs to v2.4; skip unmapped */
+					const char *frame_id;
+					if (v2.version_major == 2) {
+						frame_id = m3tc_id3v2_map_v22_to_v24(f->id);
+						if (!frame_id)
+							continue;
+					} else {
+						frame_id = f->id;
+					}
 
 					const uint8_t *text_data;
 					size_t text_len;
@@ -553,35 +565,20 @@ int m3tc_write_file(const char *filepath, const m3tc_result *result, int backup)
 
 					uint32_t frame_data_size = 1 + (uint32_t)text_len;
 
-					/* Frame ID */
-					memcpy(new_tag + pos, f->id, (size_t)id_len);
-					pos += (size_t)id_len;
+					/* Frame ID (always 4 bytes) */
+					memcpy(new_tag + pos, frame_id, 4);
+					pos += 4;
 
-					/* Frame size */
-					if (v2.version_major == 2) {
-						new_tag[pos++] = (uint8_t)(frame_data_size >> 16);
-						new_tag[pos++] = (uint8_t)(frame_data_size >> 8);
-						new_tag[pos++] = (uint8_t)(frame_data_size);
-					} else if (v2.version_major == 3) {
-						new_tag[pos++] = (uint8_t)(frame_data_size >> 24);
-						new_tag[pos++] = (uint8_t)(frame_data_size >> 16);
-						new_tag[pos++] = (uint8_t)(frame_data_size >> 8);
-						new_tag[pos++] = (uint8_t)(frame_data_size);
-						/* Flags */
-						new_tag[pos++] = 0;
-						new_tag[pos++] = 0;
-					} else {
-						/* v2.4: syncsafe frame size */
-						new_tag[pos++] =
-							(uint8_t)((frame_data_size >> 21) & 0x7F);
-						new_tag[pos++] =
-							(uint8_t)((frame_data_size >> 14) & 0x7F);
-						new_tag[pos++] =
-							(uint8_t)((frame_data_size >> 7) & 0x7F);
-						new_tag[pos++] = (uint8_t)(frame_data_size & 0x7F);
-						new_tag[pos++] = 0;
-						new_tag[pos++] = 0;
-					}
+					/* Frame size (always syncsafe) + flags */
+					new_tag[pos++] =
+						(uint8_t)((frame_data_size >> 21) & 0x7F);
+					new_tag[pos++] =
+						(uint8_t)((frame_data_size >> 14) & 0x7F);
+					new_tag[pos++] =
+						(uint8_t)((frame_data_size >> 7) & 0x7F);
+					new_tag[pos++] = (uint8_t)(frame_data_size & 0x7F);
+					new_tag[pos++] = 0;
+					new_tag[pos++] = 0;
 
 					/* Encoding byte + text data */
 					new_tag[pos++] = enc_byte;

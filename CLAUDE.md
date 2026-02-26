@@ -36,10 +36,10 @@ CMake options (pass with `-D`): `BUILD_TESTS=ON` (default), `BUILD_CLI=ON` (defa
 
 Four modules, each with a public header in `include/mp3tagconv/` and implementation in `src/`:
 
-- **converter** (`converter.h/.c`) — Core orchestration. `m3tc_convert_file()`/`m3tc_convert_buf()` analyze tags; `m3tc_write_file()` writes back. Central `m3tc_options` controls behavior (force encoding, mojibake recovery, dry-run, backup). Returns per-field status (OK/CONVERTED/RECOVERED/FAILED/EMPTY). Uses two-pass encoding hint propagation: pass 1 detects encodings per field, determines the dominant encoding across all fields, then pass 2 re-analyzes fields misdetected as single-byte (ISO-8859-x, Windows-125x) using the dominant encoding as a hint.
+- **converter** (`converter.h/.c`) — Core orchestration. `m3tc_convert_file()`/`m3tc_convert_buf()` analyze tags; `m3tc_write_file()` writes back. Always emits ID3v2.4 when rewriting (v2.2/v2.3 tags are upgraded; v2.2 frame IDs are mapped via `m3tc_id3v2_map_v22_to_v24()`). Central `m3tc_options` controls behavior (force encoding, mojibake recovery, dry-run, backup). Returns per-field status (OK/CONVERTED/RECOVERED/FAILED/EMPTY). Uses two-pass encoding hint propagation: pass 1 detects encodings per field, determines the dominant encoding across all fields, then pass 2 re-analyzes fields misdetected as single-byte (ISO-8859-x, Windows-125x) using the dominant encoding as a hint.
 - **encoding** (`encoding.h/.c`) — `m3tc_detect_encoding()` via uchardet, `m3tc_to_utf8()` via iconv, `m3tc_recover_mojibake()` for garbled text (UTF-8 → Latin-1 → original → UTF-8), `m3tc_is_valid_utf8()`.
 - **id3v1** (`id3v1.h/.c`) — ID3v1.0/v1.1 parser. Fixed 128-byte tag at EOF with 30-byte fields. Read/write support.
-- **id3v2** (`id3v2.h/.c`) — ID3v2.2/v2.3/v2.4 parser. Handles different frame sizes, syncsafe encoding, and text encoding indicators (Latin-1, UTF-16 with BOM, UTF-16BE, UTF-8).
+- **id3v2** (`id3v2.h/.c`) — ID3v2.2/v2.3/v2.4 parser. Handles different frame sizes, syncsafe encoding, and text encoding indicators (Latin-1, UTF-16 with BOM, UTF-16BE, UTF-8). Includes `m3tc_id3v2_map_v22_to_v24()` for mapping v2.2 3-char frame IDs to v2.4 4-char equivalents.
 
 **CLI** (`cli/main.c`) — `mp3tagconv` executable. Non-destructive by default (dry-run); use `-w` to write. Supports file args, stdin paths, or binary stdin (`-s`).
 

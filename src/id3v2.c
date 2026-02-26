@@ -260,6 +260,31 @@ void m3tc_id3v2_free(m3tc_id3v2_tag *tag)
 	memset(tag, 0, sizeof(*tag));
 }
 
+static const struct {
+	const char v22[4]; /* 3 chars + NUL */
+	const char v24[5]; /* 4 chars + NUL */
+} v22_to_v24_map[] = {
+	{"TT1", "TIT1"}, {"TT2", "TIT2"}, {"TT3", "TIT3"},
+	{"TP1", "TPE1"}, {"TP2", "TPE2"}, {"TP3", "TPE3"}, {"TP4", "TPE4"},
+	{"TCM", "TCOM"}, {"TXT", "TEXT"}, {"TLA", "TLAN"}, {"TCO", "TCON"},
+	{"TAL", "TALB"}, {"TPA", "TPOS"}, {"TRK", "TRCK"}, {"TRC", "TSRC"},
+	{"TYE", "TDRC"}, {"TEN", "TENC"}, {"TPB", "TPUB"}, {"TCR", "TCOP"},
+	{"TSS", "TSSE"}, {"TOF", "TOFN"}, {"TLE", "TLEN"}, {"TMT", "TMED"},
+	{"TBP", "TBPM"}, {"TKE", "TKEY"}, {"TOT", "TOAL"}, {"TOA", "TOPE"},
+	{"TOL", "TOLY"}, {"TOR", "TDOR"}, {"TXX", "TXXX"},
+};
+
+const char *m3tc_id3v2_map_v22_to_v24(const char *v22_id)
+{
+	if (!v22_id)
+		return NULL;
+	for (size_t i = 0; i < sizeof(v22_to_v24_map) / sizeof(v22_to_v24_map[0]); i++) {
+		if (strcmp(v22_id, v22_to_v24_map[i].v22) == 0)
+			return v22_to_v24_map[i].v24;
+	}
+	return NULL;
+}
+
 const m3tc_id3v2_frame *m3tc_id3v2_find_frame(const m3tc_id3v2_tag *tag, const char *frame_id)
 {
 	if (!tag || !frame_id)
